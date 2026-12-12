@@ -9,7 +9,44 @@ import { mock, income, snapshot, tax, dates, success, failure } from "./fixtures
 const p = { ...dates, partial: false };
 const parse = (xml: string) => parseStatement(parseXML(xml).FlexQueryResponse, "Snapshot", "DEMO").data;
 const events = (xml: string) => parseStatement(parseXML(xml).FlexQueryResponse, "Income", "DEMO", dates).data;
+const cryptoTax = tax
+  .replace(
+    "<Trades>",
+    `<Trades>
+    <Trade accountId="DEMO-Z" tradeID="00004" tradeDate="20250308" assetCategory="CRYPTO"
+      levelOfDetail="EXECUTION" currency="USD" symbol="BTC" quantity="-1" tradePrice="15"
+      proceeds="15" buySell="SELL" transactionType="ExchTrade" fifoPnlRealized="5"/>`,
+  )
+  .replace(
+    "<FIFOPerformanceSummaryInBase>",
+    `<FIFOPerformanceSummaryInBase>
+    <FIFOPerformanceSummaryUnderlying accountId="DEMO" assetCategory="CRYPTO" symbol="BTC"
+      totalRealizedPnl="5" totalUnrealizedPnl="0"/>`,
+  );
+
+const parseTax = (xml: string) => parseStatement(parseXML(xml).FlexQueryResponse, "Tax", "DEMO", dates).data;
+
 describe("statement validation", () => {
+  it("keeps Zero Hash executions with their parent account's realized P&L", () => {
+    const report = parseTax(cryptoTax);
+    expect(report.trades).toContainEqual(
+      expect.objectContaining({ asset_class: "CRYPTO", symbol: "BTC", realized_pnl: "5" }),
+    );
+    expect(report.pnl.map((row) => row.realized)).toEqual(["5", "20.9"]);
+  });
+  it.each([
+    [
+      "a Zero Hash envelope",
+      cryptoTax.replace("<FlexQueryResponse ", '<FlexQueryResponse accountId="DEMO-Z" '),
+    ],
+    ["a Zero Hash statement header", cryptoTax.replace('accountId="DEMO"', 'accountId="DEMO-Z"')],
+    ["a different sub-account", cryptoTax.replace("DEMO-Z", "DEMO-X")],
+    ["another account's Zero Hash row", cryptoTax.replace("DEMO-Z", "OTHER-Z")],
+  ])("rejects %s", (_, xml) => {
+    expect(() => parseTax(xml)).toThrow(
+      expect.objectContaining({ detail: expect.objectContaining({ code: "ACCOUNT_MISMATCH" }) }),
+    );
+  });
   it.each([
     "<not-xml>",
     "<!DOCTYPE x><x/>",
@@ -71,6 +108,21 @@ describe("statement validation", () => {
     expect(
       deposits(events(income.replace("ACH DEPOSIT", "UNRECOGNIZED")), p, new Set()).net_external_flow_base,
     ).toBeNull();
+  });
+  it("recognizes electronic fund receipts and both cash flow labels in one report", () => {
+    const xml = income
+      .replace('type="Deposits &amp; Withdrawals"', 'type="Deposits/Withdrawals"')
+      .replace("ACH DEPOSIT", "CASH RECEIPTS / ELECTRONIC FUND TRANSFERS")
+      .replace('type="Deposits &amp; Withdrawals"', 'type="DEPOSITS/WITHDRAWALS"');
+    const warnings = new Set<string>();
+    const result = deposits(events(xml), p, warnings);
+    expect(result.cash_flows).toMatchObject([
+      { kind: "deposit", classification: "external", amount: "100.01" },
+      { kind: "withdrawal", classification: "external", amount: "-50" },
+      { kind: "withdrawal", classification: "internal" },
+    ]);
+    expect(result.net_external_flow_base).toBe("50.01");
+    expect(warnings).not.toContain("CASH_FLOW_UNCLASSIFIED");
   });
   it("separates accrual from cash and does not infer withholding", () => {
     expect(interest(events(income), p, new Set()).base).toMatchObject({

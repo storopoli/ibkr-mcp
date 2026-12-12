@@ -58,11 +58,20 @@ function detailDate(r: Row, key: string, period: Range) {
   if (day < period.from || day > period.to) mismatch(key);
   return day;
 }
-function checkAccounts(value: unknown, expected: string) {
-  if (!value || typeof value !== "object") return;
-  if ("@accountId" in value && value["@accountId"] !== expected)
-    throw new FlexError("ACCOUNT_MISMATCH", "The report contains an unexpected account.");
-  for (const child of Object.values(value)) checkAccounts(child, expected);
+function checkAccounts(root: unknown, statement: Row, expected: string) {
+  // Only rows inside the parent statement can carry its Zero Hash account ID.
+  const zeroHash = `${expected}-Z`;
+  function visit(value: unknown, insideStatement: boolean) {
+    if (!value || typeof value !== "object") return;
+    if ("@accountId" in value) {
+      const id = value["@accountId"];
+      if (id !== expected && !(insideStatement && id === zeroHash))
+        throw new FlexError("ACCOUNT_MISMATCH", "The report contains an unexpected account.");
+    }
+    for (const child of Object.values(value)) visit(child, insideStatement || value === statement);
+  }
+  need(statement, "accountId");
+  visit(root, false);
 }
 type Sections = Record<string, Record<string, Row | Row[]> | string>;
 function rows(s: Sections, container: string, name: string): Row[] {
@@ -210,6 +219,7 @@ function executions(s: Sections, p: Range, currency: string, onlyFX: boolean, wa
 function classify(description: string | null) {
   const text = description?.toUpperCase().replace(/\s+/g, " ") ?? "";
   if (/\bTRANSFER (TO|FROM) U\d+\b/.test(text)) return "internal";
+  if (text === "CASH RECEIPTS / ELECTRONIC FUND TRANSFERS") return "external";
   if (/^(?:ACH|WIRE|ELECTRONIC FUND TRANSFER|BANK WIRE|CHECK) (?:DEPOSIT|WITHDRAWAL)\b/.test(text))
     return "external";
   return "unknown";
@@ -270,12 +280,11 @@ function tax(s: Sections, p: Range, currency: string, warnings: string[]) {
 }
 const adapters = { Snapshot: snapshot, Income: income, Tax: tax };
 export function parseStatement<K extends Kind>(root: unknown, kind: K, account: string, requested?: Range) {
-  checkAccounts(root, account);
   const doc = (root as { FlexStatements?: Record<string, unknown> })?.FlexStatements;
   const stmt = doc?.FlexStatement as Row & Sections;
   if (!stmt || Array.isArray(stmt) || (doc?.["@count"] !== undefined && doc["@count"] !== "1"))
     mismatch("FlexStatement");
-  if (need(stmt, "accountId") !== account) mismatch("accountId");
+  checkAccounts(root, stmt, account);
   const info = stmt.AccountInformation as unknown as Row;
   if (!info || Array.isArray(info)) mismatch("AccountInformation");
   need(info, "accountId");

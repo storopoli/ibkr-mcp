@@ -4,7 +4,7 @@ import { halves, span, type Period } from "./periods.ts";
 import type { Store } from "./cache.ts";
 
 type Event = Income["events"][number];
-const funding = "deposits & withdrawals";
+const funding = new Set(["deposits & withdrawals", "deposits/withdrawals"]);
 const received = ["broker interest received", "bond interest received"];
 const paid = ["broker interest paid", "bond interest paid"];
 const dividends = "dividends",
@@ -17,7 +17,7 @@ const known = new Set([
   ...taxes,
   dividends,
   substitute,
-  funding,
+  ...funding,
   "other fees",
   "commission adjustments",
 ]);
@@ -77,7 +77,7 @@ export function interest(i: Income, p: Period, warnings: Set<string>) {
 
 export function deposits(i: Income, p: Period, warnings: Set<string>) {
   const cash_flows = i.events
-    .filter((e) => e.type === funding)
+    .filter((e) => funding.has(e.type))
     .flatMap((e) => {
       const amount = new D(e.amount);
       if (amount.isZero()) {
