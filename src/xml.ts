@@ -245,6 +245,16 @@ function income(s: Sections, p: Range, currency: string, warnings: string[]) {
     );
   return { currency, events, accruals: accruals(s, p), fx: executions(s, p, currency, true, warnings) };
 }
+function isPnlUnderlying(r: Row) {
+  const total = /^total(?:\s|$)/i;
+  const asset = val(r, "assetCategory") ?? "";
+  const symbol = val(r, "symbol") ?? "";
+  if (total.test(asset)) return false;
+  // An identified security can itself have a name like "Total Market Fund".
+  if (val(r, "conid")) return true;
+  if (!asset && !symbol) return false;
+  return !total.test(symbol) && !total.test(val(r, "description") ?? "");
+}
 function tax(s: Sections, p: Range, currency: string, warnings: string[]) {
   const rates: Record<string, string> = {};
   if (s.ConversionRates !== undefined)
@@ -256,11 +266,7 @@ function tax(s: Sections, p: Range, currency: string, warnings: string[]) {
       rates[key] = value;
     }
   const pnl = rows(s, "FIFOPerformanceSummaryInBase", "FIFOPerformanceSummaryUnderlying")
-    .filter(
-      (r) =>
-        !/^total(?:\s|$)/i.test(val(r, "assetCategory") ?? "") &&
-        !(!val(r, "conid") && /^total(?:\s|$)/i.test(val(r, "symbol") ?? "")),
-    )
+    .filter(isPnlUnderlying)
     .map((r) => {
       function term(key: string) {
         const profit = num(r, key + "Profit"),

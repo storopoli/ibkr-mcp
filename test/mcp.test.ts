@@ -106,8 +106,32 @@ it("runs the operator smoke test against the Worker entry point", async () => {
   });
 });
 
+const annual = (body: string) => body.replaceAll("20250301", "20250101").replaceAll("20250331", "20251231");
+
+it.each([
+  '<FIFOPerformanceSummaryUnderlying symbol="" assetCategory="" description="Total (All Assets)" totalRealizedPnl="10" totalUnrealizedPnl="3"/>',
+  '<FIFOPerformanceSummaryUnderlying symbol="" assetCategory="STK" conid="" description="TOTAL Stocks" totalRealizedPnl="10" totalUnrealizedPnl="3"/>',
+  '<FIFOPerformanceSummaryUnderlying symbol="" assetCategory="" conid="" totalRealizedPnl="10" totalUnrealizedPnl="3"/>',
+])("get_tax_year counts only underlying P&L when IBKR includes a summary row %#", async (summary) => {
+  const report = annual(tax).replace(
+    /<FIFOPerformanceSummaryInBase>[\s\S]*?<\/FIFOPerformanceSummaryInBase>/,
+    `<FIFOPerformanceSummaryInBase>
+      <FIFOPerformanceSummaryUnderlying symbol="DEMO" assetCategory="STK" conid="00042"
+        description="Total Market Fund" totalRealizedPnl="15" totalUnrealizedPnl="4"/>
+      <FIFOPerformanceSummaryUnderlying symbol="DEMO2" assetCategory="STK"
+        totalRealizedPnl="-5" totalUnrealizedPnl="-1"/>
+      ${summary}
+    </FIFOPerformanceSummaryInBase>`,
+  );
+  const { bindings, io } = mock(success, report, success, annual(income));
+  const reply = await rpc(await handle(request(call("get_tax_year", { year: 2025 })), bindings, io));
+  expect(reply.result.structuredContent.data).toMatchObject({
+    realized_pnl: "10",
+    unrealized_pnl_at_end: "3",
+  });
+});
+
 it("serves all financial tools via JSON-RPC with shared caches", async () => {
-  const annual = (body: string) => body.replaceAll("20250301", "20250101").replaceAll("20250331", "20251231");
   const { bindings, io, calls } = mock(
     success,
     snapshot,
