@@ -1,0 +1,144 @@
+import { describe, it, expect } from "vitest";
+import { parseXML, parseStatement } from "../src/xml.ts";
+import { deposits, interest, annual } from "../src/reports.ts";
+import { cache } from "../src/cache.ts";
+import { inputs } from "../src/schema.ts";
+import { period, today, span, halves } from "../src/periods.ts";
+import { mock, income, snapshot, tax, dates, success, failure } from "./fixtures.ts";
+
+const p = { ...dates, partial: false };
+const parse = (xml: string) => parseStatement(parseXML(xml).FlexQueryResponse, "Snapshot", "DEMO").data;
+const events = (xml: string) => parseStatement(parseXML(xml).FlexQueryResponse, "Income", "DEMO", dates).data;
+describe("statement validation", () => {
+  it.each([
+    "<not-xml>",
+    "<!DOCTYPE x><x/>",
+    "<html/>",
+    snapshot.replace('accountId="DEMO"', 'accountId="WRONG"'),
+    snapshot.replace('count="1"', 'count="2"'),
+    snapshot.replace('total="1000"', 'total="NaN"'),
+    snapshot.replace("SUMMARY", "LOT"),
+    snapshot.replace("20250331", "20250229"),
+    snapshot.replace(/<CashReport>[\s\S]*?<\/CashReport>/, ""),
+  ])("rejects malformed or incomplete report %#", (xml) => {
+    expect(() => parse(xml)).toThrow();
+  });
+  it("checks account on nested rows and date coverage", () => {
+    expect(() => parse(snapshot.replace("<OpenPosition ", '<OpenPosition accountId="OTHER" '))).toThrow(
+      /account/,
+    );
+    expect(() => events(income.replaceAll("20250301", "20250302"))).toThrow(/dates/);
+  });
+  it("retains identifiers, local values, signed allocation and separate cash summaries", () => {
+    const result = parse(snapshot);
+    expect(result.nlv).toMatchObject({ nlv: "1000", positions_value: "220", cash: "779" });
+    expect(result.positions.positions[0]).toMatchObject({
+      conid: "00042",
+      allocation_pct: "22.0000",
+      market_value: "200",
+      unrealized_pnl: "20",
+    });
+    expect(result.cash.base).toEqual({
+      currency: "USD",
+      cash: "779",
+      settled: "800",
+      unsettled: "-21",
+      accrued_interest: "1",
+    });
+    expect(result.cash.by_currency.map((c) => c.cash)).toEqual(["100", "669"]);
+    expect(
+      parse(snapshot.replace('positionValue="200"', 'positionValue="-200"')).positions.positions[0]
+        .allocation_pct,
+    ).toBe("-22.0000");
+    expect(
+      parse(snapshot.replace('total="1000"', 'total="0"')).positions.positions[0].allocation_pct,
+    ).toBeNull();
+    expect(
+      parse(snapshot.replace(/<OpenPositions>[\s\S]*?<\/OpenPositions>/, "<OpenPositions/>")).nlv
+        .positions_value,
+    ).toBe("0");
+  });
+  it("keeps funding separate from internal transfers and FX", () => {
+    const d = deposits(events(income), p, new Set());
+    expect(d.cash_flows.map((f) => f.classification)).toEqual(["external", "external", "internal"]);
+    expect(d.net_external_flow_base).toBe("50.01");
+    expect(d.fx_conversions[0]).toMatchObject({
+      first_amount: "100",
+      second_amount: "-110",
+      commission: "-2",
+    });
+    expect(JSON.stringify(events(income))).not.toContain("TRANSFER TO");
+    expect(
+      deposits(events(income.replace("ACH DEPOSIT", "UNRECOGNIZED")), p, new Set()).net_external_flow_base,
+    ).toBeNull();
+  });
+  it("separates accrual from cash and does not infer withholding", () => {
+    expect(interest(events(income), p, new Set()).base).toMatchObject({
+      received: "2",
+      paid: "-0.1",
+      net_paid_interest: "1.9",
+      accrued: "1",
+      withholding_tax: "-0.2",
+    });
+    const w = new Set<string>();
+    const result = interest(events(income.replace('tradeID="0007"', "")), p, w);
+    expect(result.base).toMatchObject({ withholding_tax: null, unallocated_withholding: "-0.2" });
+    expect(w.has("WITHHOLDING_UNALLOCATED")).toBe(true);
+  });
+});
+describe("periods", () => {
+  const now = Date.parse("2026-03-09T03:30:00Z");
+  it("uses New York calendar boundaries across daylight saving", () => {
+    expect(today(now)).toBe("2026-03-08");
+    expect(period({ month: "2026-03" }, now)).toEqual({
+      from: "2026-03-01",
+      to: "2026-03-07",
+      partial: true,
+    });
+    expect(period({ month: "2024-02" }, now).to).toBe("2024-02-29");
+    expect(halves(period({ year: 2024 }, now)).map(span)).toEqual([182, 184]);
+    expect(span(period({ from: "2025-01-01", to: "2025-12-31" }, now))).toBe(365);
+  });
+  it("rejects invalid dates, ranges and extra inputs", () => {
+    for (const args of [
+      {},
+      { from: dates.from },
+      { ...dates, month: "2025-03" },
+      { year: 2027 },
+      { from: "2024-01-01", to: "2024-12-31" },
+    ])
+      expect(() => period(args, now)).toThrow();
+    expect(inputs.get_trades.safeParse({ ...dates, to: "2025-02-29" }).success).toBe(false);
+    expect(inputs.get_status.safeParse({ account: "OTHER" }).success).toBe(false);
+    expect(inputs.get_cash.safeParse({ force_refresh: "true" }).success).toBe(false);
+  });
+  it("sums realized across leap windows but uses the final unrealized balance only", async () => {
+    const year = period({ year: 2024 }, now);
+    const queue = halves(year).flatMap(({ from, to }, n) => {
+      const change = (xml: string) =>
+        xml
+          .replaceAll("20250301", from.replaceAll("-", ""))
+          .replaceAll("20250331", to.replaceAll("-", ""))
+          .replaceAll("202503", n ? "202409" : "202403");
+      return [success, change(tax), success, change(income).replaceAll('fxRateToBase="1.1"', "")];
+    });
+    const { io, bindings, calls } = mock(...queue);
+    const result = await annual(cache(bindings, io), year, 2024, false);
+    expect(result).toMatchObject({
+      realized_pnl: "41.8",
+      realized_short_term: "41.8",
+      realized_long_term: "0",
+      unrealized_pnl_at_end: "22",
+      dividends: "26.4",
+      withholding_tax: "-4.8",
+      net_interest: "3.8",
+    });
+    expect(calls).toHaveLength(8);
+  });
+  it("does not silently report zero income when a source fails", async () => {
+    const { io, bindings } = mock(success, tax, failure(1003));
+    await expect(annual(cache(bindings, io), p, 2025, false)).rejects.toMatchObject({
+      detail: { ibkr_code: 1003 },
+    });
+  });
+});

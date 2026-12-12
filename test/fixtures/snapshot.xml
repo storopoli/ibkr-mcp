@@ -1,0 +1,22 @@
+<FlexQueryResponse queryName="Snapshot" type="AF">
+  <FlexStatements count="1">
+    <FlexStatement accountId="DEMO" fromDate="20250331" toDate="20250331" whenGenerated="20250401;064500">
+      <AccountInformation accountId="DEMO" currency="USD"/>
+      <EquitySummaryInBase>
+        <EquitySummaryByReportDateInBase reportDate="20250331" cash="779" interestAccruals="1" dividendAccruals="0" total="1000"/>
+      </EquitySummaryInBase>
+      <OpenPositions>
+        <OpenPosition levelOfDetail="SUMMARY" reportDate="20250331" assetCategory="STK" conid="00042" symbol="DEMO" currency="EUR" fxRateToBase="1.10" position="2" multiplier="1" markPrice="100" positionValue="200" costBasisPrice="90" costBasisMoney="180" fifoPnlUnrealized="20" percentOfNAV="22"/>
+      </OpenPositions>
+      <CashReport>
+        <CashReportCurrency currency="BASE_SUMMARY" fromDate="20250331" toDate="20250331" endingCash="779" endingSettledCash="800"/>
+        <CashReportCurrency currency="USD" fromDate="20250331" toDate="20250331" endingCash="669" endingSettledCash="690"/>
+        <CashReportCurrency currency="EUR" fromDate="20250331" toDate="20250331" endingCash="100" endingSettledCash="100"/>
+      </CashReport>
+      <InterestAccruals>
+        <InterestAccrualsCurrency currency="BASE_SUMMARY" fromDate="20250331" toDate="20250331" startingAccrualBalance="0.8" interestAccrued="0.2" accrualReversal="0" endingAccrualBalance="1"/>
+        <InterestAccrualsCurrency currency="USD" fromDate="20250331" toDate="20250331" startingAccrualBalance="0.8" interestAccrued="0.2" accrualReversal="0" endingAccrualBalance="1"/>
+      </InterestAccruals>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>

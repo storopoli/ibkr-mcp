@@ -1,0 +1,24 @@
+<FlexQueryResponse queryName="Income" type="AF">
+  <FlexStatements count="1">
+    <FlexStatement accountId="DEMO" fromDate="20250301" toDate="20250331" whenGenerated="20250401;064500">
+      <AccountInformation accountId="DEMO" currency="USD"/>
+      <InterestAccruals>
+        <InterestAccrualsCurrency currency="BASE_SUMMARY" fromDate="20250301" toDate="20250331" startingAccrualBalance="2" interestAccrued="1" accrualReversal="-2" endingAccrualBalance="1"/>
+        <InterestAccrualsCurrency currency="USD" fromDate="20250301" toDate="20250331" startingAccrualBalance="2" interestAccrued="1" accrualReversal="-2" endingAccrualBalance="1"/>
+      </InterestAccruals>
+      <CashTransactions>
+        <CashTransaction currency="USD" dateTime="20250304;103300" amount="2" type="Broker Interest Received" tradeID="0007"/>
+        <CashTransaction currency="USD" dateTime="20250304" amount="-0.2" type="Withholding Tax" tradeID="0007"/>
+        <CashTransaction currency="USD" dateTime="20250305" amount="-0.1" type="Broker Interest Paid"/>
+        <CashTransaction currency="EUR" dateTime="20250307" amount="12" type="Dividends" fxRateToBase="1.1" tradeID="0080"/>
+        <CashTransaction currency="EUR" dateTime="20250307" amount="-2" type="Withholding Tax" fxRateToBase="1.1" tradeID="0080"/>
+        <CashTransaction currency="USD" dateTime="20250310" amount="100.01" type="Deposits &amp; Withdrawals" transactionID="012" description="ACH DEPOSIT"/>
+        <CashTransaction currency="USD" dateTime="20250310" amount="-50" type="Deposits &amp; Withdrawals" transactionID="013" description="WIRE WITHDRAWAL"/>
+        <CashTransaction currency="USD" dateTime="20250311" amount="-25" type="Deposits &amp; Withdrawals" transactionID="014" description="TRANSFER TO U0"/>
+      </CashTransactions>
+      <Trades>
+        <Trade tradeID="00051" tradeDate="20250312" assetCategory="CASH" levelOfDetail="EXECUTION" currency="USD" symbol="EUR.USD" quantity="100" tradePrice="1.1" proceeds="-110" buySell="BUY" ibCommission="-2" ibCommissionCurrency="USD" transactionType="ExchTrade"/>
+      </Trades>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>

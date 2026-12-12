@@ -1,0 +1,14 @@
+node_modules/
+.tooling/
+.wrangler/
+.dev.vars*
+.env*
+.secrets*
+*.log
+dist/
+coverage/
+*.xml
+!test/fixtures/*.xml
+worker-configuration.d.ts
+secrets*.json
+!secrets.example.json

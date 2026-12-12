@@ -1,0 +1,20 @@
+name = "ibkr-flex-mcp"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["fetch_redirect_error"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+PUBLIC_ORIGIN = "https://ibkr-flex-mcp.example.workers.dev"
+
+[observability]
+enabled = false
+
+[secrets]
+required = ["IBKR_ACCOUNT_ID", "FLEX_TOKEN", "QUERY_SNAPSHOT_ID", "QUERY_INCOME_ID", "QUERY_TAX_ID", "MCP_AUTH_TOKEN"]
+
+[[kv_namespaces]]
+binding = "FLEX_CACHE"
+# Replace with your own namespace ID before deploying.
+id = "00000000000000000000000000000000"

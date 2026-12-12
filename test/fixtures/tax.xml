@@ -1,0 +1,17 @@
+<FlexQueryResponse queryName="Tax" type="AF">
+  <FlexStatements count="1">
+    <FlexStatement accountId="DEMO" fromDate="20250301" toDate="20250331" whenGenerated="20250401;064500">
+      <AccountInformation accountId="DEMO" currency="USD"/>
+      <Trades>
+        <Trade tradeID="00003" tradeDate="20250307" assetCategory="STK" conid="00042" levelOfDetail="EXECUTION" currency="EUR" symbol="DEMO" quantity="-1.5" tradePrice="100" proceeds="150" buySell="SELL" ibCommission="-1" ibCommissionCurrency="USD" transactionType="ExchTrade" multiplier="1" taxes="0" netCash="149" cost="-130" fifoPnlRealized="19" openCloseIndicator="C"/>
+      </Trades>
+      <FIFOPerformanceSummaryInBase>
+        <FIFOPerformanceSummaryUnderlying assetCategory="STK" symbol="DEMO" conid="00042" realizedSTProfit="21" realizedSTLoss="-0.1" realizedLTProfit="0" realizedLTLoss="0" totalRealizedPnl="20.9" totalUnrealizedPnl="22"/>
+        <FIFOPerformanceSummaryUnderlying assetCategory="Total" totalRealizedPnl="20.9" totalUnrealizedPnl="22"/>
+      </FIFOPerformanceSummaryInBase>
+      <ConversionRates>
+        <ConversionRate reportDate="20250307" fromCurrency="EUR" toCurrency="USD" rate="1.1"/>
+      </ConversionRates>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>
