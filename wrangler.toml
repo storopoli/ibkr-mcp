@@ -11,6 +11,11 @@ PUBLIC_ORIGIN = "https://ibkr-flex-mcp.example.workers.dev"
 [observability]
 enabled = false
 
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
+
 [secrets]
 required = ["IBKR_ACCOUNT_ID", "FLEX_TOKEN", "QUERY_SNAPSHOT_ID", "QUERY_INCOME_ID", "QUERY_TAX_ID", "MCP_AUTH_TOKEN"]
 
