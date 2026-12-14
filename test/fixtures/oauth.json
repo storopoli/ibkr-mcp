@@ -1,0 +1,53 @@
+{
+  "note": "Synthetic test-only keys and tokens generated for these unit tests. They are not IBKR credentials. The expected values are produced by scripts/oauth-vectors.py, which runs IBKR's reference Python functions.",
+  "consumer_key": "TESTKEY01",
+  "access_token": "0123456789abcdef0123",
+  "access_token_secret": "w33NbcYFIALe4roKf4PZSwgNXIVhCh6mJihHdrHvXxKwwvHkr4A74KP+LoxfvU++m4yA3beTboQ+X6LPTzec+BMeT4mO6kjqLxZHPY5ZOK+IZAtEDzC56sgIlQv9UWqF0sgGE5C7NNmOhMgTADZgWOtEyOTX2f8buwiJ5ZxvgAd+rsRiLjgXLXnKfRVpm5koXwHGmLkcpdeRmff4/bQ1Xw+bo2e2J4mY5I+G+LoIgQOJlzoPg1MAo/6DG0rpOXCX1s8bwIWPTrAXwxYSaVmIbZ9ilHvalJJFOia2ctCP2+RkfiqAaDd7Wdc9vQ6jj+ksbFE5mSo/AnI/VAjkf0+NCA==",
+  "decrypted_secret_hex": "8f3a1c5e7b9d2f4a6c8e0b1d3f5a7c9e11223344556677889900aabbccddeeff",
+  "realm": "limited_poa",
+  "signature_key": "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDRT3827JPF0l3/\nn9Cp0IP4Uy3BxZSKQdOdRlHF/G2yxo9ZaxcDNO4/L73zf+ckLOPqqUqMDkHrx7en\nn4OROdwD/GTKNjMAPy/386b7U2j4So2isf2ptCvhIsVALrTQIwJZ2knRfjl7kbDb\n1vhihdJ+rWTyBJBTkZ3SEGWHBOvNOX/4P4moDYoeRM2x1UIUNeHGhIKmboKGWSnx\ne54eeq9TGYs23uBADlxZNNKQ7rhesUcOlluhgSDXj+8UlIHQ7BxGXOP7yl2aDg6/\naY1APHqBkmDCy36L6mAAzNn9taaZnbyfn5GkCF6ICRmM6HaEZKtY+Z7ZaKAodFdG\n14YiebKbAgMBAAECggEACV1EwJizjx+pOmF3+wj2jaVRsgdAF6QUoI4xjymnYFB6\n3Fk46S5tqaCW5nx77el0dEklcSrGWehlsMk1roJArNPdpWd3BlVNX5kdM401Rai2\n5EN1GsZngwz9dzCVFjhUh6bqwcWVT1dbseBtToVUhkLo58CQL1iDSHLuH+XoaM8S\nn4zi0GxlVahdzDZusfqtxU3rLTfwUAWm5V+1CqT0YBmTwVWTkUg9LLsnMVih45AV\nx6/hm8pqKiR+T8YkMywOom+40lSew6FWQSyLqwmjG8+2NMCPJSBEQKjYW0yZ4fAp\nWf/Mm6SaAGOYqycz3q8niK/FULPvabI3Izob4Ve0pQKBgQD0uLTfnlozDu/mBIz/\nnY1EdnHmyqTPaxjGQFH8lZbs5q3MbC6kj85cZSc+yhEwPDP9GJDoJcG6kdO/FSeT\nwR+3Hs4D+ZLUd7/vWxZdA9p5g+TYmfVLpC7HkHSQy6A8IOKHgYUPnjsHHV/5Ft+f\nJqselzTCD1DmkoakInFZMSLwjQKBgQDa9QBwWNMWxmyW6ZHU8xejLbp9Ww/2ciS0\nWvBn+xUx7dz8RWdhguAAI+jV9Vvq9pHL4ULeKYD08WENuW496zjMctUfhI69vHy1\nR321Px29A6jnIyrewqDrBtc3Bvmo0pbwQ40yHnQ2sz8D01tS3M2x2UhHkCZam/OS\n5UV1Z7rJxwKBgQCoYqdh7q2V0ENVe/AguiHH58/7w5efeMt1LjC7oZpVq2wO6qk1\nZhXSEW/tjlBBZktHbS3X7pLccxbFtiKjUhEmiTWsGn/jXfpdEcnTeqFLV2uRdm4H\n/BKMEmOCdfntJZt5La+GzZNEE/xDgm+gLJU12Ujd9nfuDwhBy8k+W8b0yQKBgHC9\nsIEoq2BRwT4ffDCLDwO9mwXK6rg5475eCOVxemNgF+Zpkia6bb6EvvHUSYT9eurg\nzT55XmZBF3kqnqIRSQi0pBp7dcgqkogBDLBTlGtrw/9nsz5KNvNtbUlvNQQBkyiZ\nj81bsvkraGn+3UoYWW2W9MmsZqNHI67ikNY4GAynAoGBAKB6Yn4ZsCQm3h2ap6/z\nYXAk1jLDrRMWcTmUTtZACxzCJMNkh8Xmlk3o39snnFercYDxQgxIBsYa2EaZeblL\nAWWWrmwHbQVdvAuMZX4FrinCSizeS0xqURrVtQ4FfFHeFIxRx4qP7MWOa9uXUuUH\nVwkDmp8SRK851tQe94VSaF1h\n-----END PRIVATE KEY-----\n",
+  "encryption_key": "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA7H0cPVLnezFeYz75OOIpE8MvgnP7Rf00xtBNFri4zBd6QJcG\n0/0hV5hEg5ie8bIQ6CVNjCboBnySByc1Fre2GSLmlZpxCpLAulRn1YwlpQk5jv11\nYRMCtmgGjhw5IDJADeGp1QzW5yeTaW2a01bNF3xLw8+ndQH6/QJlsjN91V8HqhnD\n7drmNsGJP25DfpagA9srl0vsIG6nkKGL2Iv85TnKqDejNtJu5pYrpsnIY4y47xu/\nOW6PAoAAQPvj6/N7SyJZlf96CTgRGQyKHyO5+yIQJwv046m6R1gntbAPry9c9+cq\nmE1KX/Qt4Io8JngxJA8ZwSX1QxX0d/guhwCrsQIDAQABAoIBAANN+a35aGI9GScy\nTpPyaRgbGg7IQNTWnHP4wsC44sudlcyIQgT0Lse8ElPhSXIovXorQrPvTdDcPugj\nZXmWuJl7dpT5l5QTLHlE8D7KvzJ9ipS4Jmc/ya+O+iR48Osg5lhiK4W51Ws4xf7G\ngj20NU8JEBtmAjnRs59ewCJU17nMwHxptVRSjY/31eeNpM7E2sR6lKd8i1ozx7sC\nhMr6Jn+XQzEae6PxQ1IhHF2gm6wOBC/1Ry0Rb5dJxW3LozblVZitZp4MgXwH8E77\nlWQQbxAePmsuE8AVU93P4lCVrYuXQn1rBK7OktUMyPtlK0U4A6RV1Ui9qoGhh+JM\nyIeAnG8CgYEA+xgkkO/sAbYD5kWBDzV8RTLIhDcq465P8HxuxFncJg0CfPNAGPL/\nB+HCZlqyHNTdyk78wzSGPOAYEsv1e84+WxUWO/lM5Esij9HtZcYt4DIZOHLvBtWO\nk0iuRVczywWRAQBCHQzPupycKWOKG92Pupxbfde7cHd/HR8z8gWDQjMCgYEA8Rvq\nxLlmB4UAmjjFG+PX+TQXycKhvzeE3ctO424hQo9xP9PEecC/dh/NV7XYplIClkwr\nIICc+trXiy4AwNI3u9UgiiXrAMbPqhzhlBAWx/XBWX3xa7lX4wHZJrSqhBVRBgTC\ny73lX07XlE1GyKjzZ2/eIDbIebC5D5T2AKTfXosCgYBm3R0dwywMB2TRkOeuM1sV\nfhhnEbKgU2isPE2kYqutaub6CSzZC7Mup23cQIt3BD1YA8PItFvJ1IQIL0YB0hv5\ndEoHh7nYTG98O6PlbaqdjeiHF46UXihqbfv2rCKrqTweDN0IyZbP/Bh9XCnYAIxB\nBoz0oMxI5qtMYtwE6f07wQKBgCnt5eziJPknywwG1VhdTiC7S2u92i0LtaJwib6J\nV2Vg1pv38tINj/4115rqN8vstSB4DIPxedsyFYvRqzXdGO4kSS1dHLoc2N5HeX8r\nMRsDBOXQPhyytbL3jlDp2EFyB44ZY9rUoj/p0RmsOqQIpZOWY7WMcV6gOf6YtBM2\nmNWzAoGBAJcSUsrKtV8GDyAifdnkJjyT5LUZimsKGG05Iyte85fw2E55D1uth3FF\nhRAdMNeN0fkZJHUmBr83HjimHQyA3BlJsAemVf5B7k5A169RyfiKdmikAy32O+/3\nT9ra37ofS7BbMKyqzcLbR9X6aBDY3rrKvhbeXb89Qd8KKT2Y6vMW\n-----END RSA PRIVATE KEY-----\n",
+  "dh_param": "-----BEGIN DH PARAMETERS-----\nMIIBCAKCAQEAhNCeWA4p5gxgfN/kNOo+OM3hukYj2ScNr5NJdW3aJp8uvKkj3q4k\nFgk68ogOdQlVinQt8KBpz0lncJDr7UFqTpi2zP+ROj6lfKJ3xEEIFCUG8Zqi+q2M\nHl96wTZqaHgPgTxFc6pbdsgTHxQLAMmdESdOdt2PBZmyjxoJJI0QW3hfswBZXISM\niBfrg4qV0u9FApbuxA0+ozZrM0gtzJZtGhU7/N5HPSwSSHS6WSao09N5/X7LEDxk\nvspYyvaP6QD83Rro6lc0Me2KHri+po9fppmBSxnLwfWwKnhkIHYrmKymnN9H6WQo\ntKtOvAaV45Rpx3pUjKy9MsNiOomb0wnO3wIBAg==\n-----END DH PARAMETERS-----\n",
+  "cases": [
+    {
+      "name": "K needs a leading sign byte",
+      "dh_random": "3e04ca45c3c18edd580640600cb",
+      "server_random": "428",
+      "nonce": "1f2e3d4c5b6a79880123456789abcdef",
+      "timestamp": "1765800000",
+      "tickle_nonce": "cafebabe0000",
+      "lst_expiration": 1765900000000,
+      "expected": {
+        "lst_authorization": "OAuth diffie_hellman_challenge=\"5337d45cfc7da69aacc01393cfbb766e91266d635ce209dbcb40b096f9e8ae8b31b04e5ab85c1daf9b289d48b3c4be28d790b4477e5d96fd4bc248a65da972036753be374d792d5f0618e418c221cf6a4c540c52327273464dd9b8b3fed95282a519277466b42b56c6fdf9a8584fa3cdc0f4255adf4929984e74fe61d84d2c52ae1d41f4d924c50b6025ac3e796bc7e60ed0c17b7bdbc8473713a5e1577a357050f6a543f24bb340d619501af3a197a3130ffc4be1a96e55bf8b783d65acbc01314e0eed19c890c6b3401f9ab8bdb8f0bc9f33c8c93f449d641c2b17cc6f09c5c162e25ffab90fd3c3b6e135682a84626396d7be6a2363bf5ebb52cf62af35c9\", oauth_consumer_key=\"TESTKEY01\", oauth_nonce=\"1f2e3d4c5b6a79880123456789abcdef\", oauth_signature=\"h8lJbppr3NG%2B%2BgKlUIZXNutjCQxdBaeFkt3E2LbZQYj4U1RSNhYVAv8f%2FsA5x8P9qm4xAhtAw8%2B4ooeSvnIKvEem8Kt1srlICjMVkx1qas9fjjZ8lSzBYdAmN9CrwE2sdm4gZvNBN8wedeI7UCMq3ddyNo7HJ1FLbmGaSPVhQFlQV%2FovIpKIkjibXpD2HfMbu77fUOINTCtrIRvdw0rcY1GrKHhkxekJ8nL4Elh6rHN9TMU6PrjoLXV4JclKTTPsZmHhzPxTZQT7GSkE%2F4cZ%2Bzd1uLoqTNl9OXrq6n7MmFY2Jjc81y%2FHkUaz623afl4jFPFV2kNk3ZeeoFNb3vj%2FsA%3D%3D\", oauth_signature_method=\"RSA-SHA256\", oauth_timestamp=\"1765800000\", oauth_token=\"0123456789abcdef0123\", realm=\"limited_poa\"",
+        "dh_response": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "live_session_token_signature": "ce34e3f5ef4a368dc4411de599a68f8d49c444b5",
+        "live_session_token": "TAlZ9W3/Nd1pWeaUcziRyxymdhs=",
+        "tickle": {
+          "method": "GET",
+          "url": "https://api.ibkr.com/v1/api/tickle",
+          "authorization": "OAuth oauth_consumer_key=\"TESTKEY01\", oauth_nonce=\"cafebabe0000\", oauth_signature=\"YPK47vC35hhmXXumfj5%2B6J5dduK7THMkG%2Bs2mFcbJ1U%3D\", oauth_signature_method=\"HMAC-SHA256\", oauth_timestamp=\"1765800000\", oauth_token=\"0123456789abcdef0123\", realm=\"limited_poa\""
+        }
+      }
+    },
+    {
+      "name": "K has an odd number of hex digits",
+      "dh_random": "3f7069e333918d6faef1b895d05f9a00",
+      "server_random": "138b",
+      "nonce": "1f2e3d4c5b6a79880123456789abcdf0",
+      "timestamp": "1765800001",
+      "tickle_nonce": "cafebabe0001",
+      "lst_expiration": 1765900000000,
+      "expected": {
+        "lst_authorization": "OAuth diffie_hellman_challenge=\"4866f6d19ede9c246a8dfa0be409cd4b81ddf2b580c6870d80689a5cff7693a6d385168617954ce126ca89dd6dae96f17f916ed5bdaf886785b8226e0dfb9191da1d0307ef68af90b39601780447e09ed8ae18d010d06ce3c971488ed05d173590a6a728e898a49b73b735ab7443eba1e0bb7c1aa7b17a5e49ea8276b807a428a4ecdcb1c9fd726a183fc1d2ab1eefdf43daa8cf85f13068aee673d525177183581baaac6f4dab894b9c2289e8c6a5f4f144ccf5e45969c8d4fb421333ebb29ef139c9cc32ce74aef41113370c278d317f751f391640536ef09d1f2fbd99cea9a35b442578f2f86b290ac751790b349908957e58be4f95068d8a24040bffd377\", oauth_consumer_key=\"TESTKEY01\", oauth_nonce=\"1f2e3d4c5b6a79880123456789abcdf0\", oauth_signature=\"iDKVE0s6Z8YYgYflvFWAba9W60OPAWGVTWRgd%2BvrO5F%2BMugCspx5kymTVe3bRUI6Ynzb2KYYaNNh5VsdR3s7DYdWA0OzOpLMJ%2BteWoECKt8kT%2B552GUTJ0fSDqeWg5Yp3e7f7tcTOQi09axe240AY0Ve27RA3QgeRkFs2wAamFSyNa9N3Tmfmra0PhQsNz%2BS1Jar6Up5jIW7RphYG4pZyHgb%2FdegZ8R5Ooo5h%2B9C8SFW2ciBnj%2BS8s8oFMFQkOcWaf5WD6xfEbI4o57B9kmOb53wzW6xFv%2B4%2FS0gYVBVK9WLJ%2BMCksCJKlHspVI%2Buh3fK%2BaensNNu1w6JVNxmaWtQA%3D%3D\", oauth_signature_method=\"RSA-SHA256\", oauth_timestamp=\"1765800001\", oauth_token=\"0123456789abcdef0123\", realm=\"limited_poa\"",
+        "dh_response": "316951d891aa5dea312b5277af77493c2c21b12b5689171083d36b3ef29e4ba73a44f8c12dfdaa338073dca23538daf270d654576960c530e30c5501f7c937c246bc19934361d7ef079ac154e4ef4b8ab14de537e91f73df7d9a6a789c61e72292b8e3907d095d44cf97c332e9d1b45ec3bfd6b2acbb020b948feb4e25e404c0c557ddbbdf95f20e2f4ea814df6335c2d32d31518dbe19061737f3b77128ba39bb0772318d17d4dbe84cc592f5d720b56bc62918c397d04b249c6c09e22465587797a3db48852d40ae77fac2869397717e5e4b7047a27bbe5876b718ec40731c5f89667b5995f23be67fd6778fc2b53aebfa8ab2e3387d1d52dd922ad36cdb7a",
+        "live_session_token_signature": "dd8be0aabb8938f016aa6daac374e5131f04cb00",
+        "live_session_token": "X7i6orCbtxYtK+iU+aKmB5/phDE=",
+        "tickle": {
+          "method": "GET",
+          "url": "https://api.ibkr.com/v1/api/tickle",
+          "authorization": "OAuth oauth_consumer_key=\"TESTKEY01\", oauth_nonce=\"cafebabe0001\", oauth_signature=\"qhKAeBcJlTH5LbLxG%2FgcYBZbDoQmovDBS7C93SP53eo%3D\", oauth_signature_method=\"HMAC-SHA256\", oauth_timestamp=\"1765800001\", oauth_token=\"0123456789abcdef0123\", realm=\"limited_poa\""
+        }
+      }
+    }
+  ]
+}
