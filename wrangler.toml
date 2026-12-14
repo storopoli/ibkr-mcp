@@ -23,3 +23,12 @@ required = ["IBKR_ACCOUNT_ID", "FLEX_TOKEN", "QUERY_SNAPSHOT_ID", "QUERY_INCOME_
 binding = "FLEX_CACHE"
 # Replace with your own namespace ID before deploying.
 id = "00000000000000000000000000000000"
+
+# IBKR Web API OAuth session state: one instance per credential set (paper, live, testcons).
+[[durable_objects.bindings]]
+name = "IBKR_SESSION"
+class_name = "IbkrSession"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["IbkrSession"]
