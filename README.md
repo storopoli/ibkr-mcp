@@ -1,13 +1,14 @@
 # IBKR Flex MCP
 
-A read-only [Model Context Protocol](https://modelcontextprotocol.io/) server for Interactive Brokers, powered by the [IBKR Flex Web Service](https://www.interactivebrokers.com/docs/web-api/flex-web-service/introduction) and Cloudflare Workers.
+A [Model Context Protocol](https://modelcontextprotocol.io/) server for Interactive Brokers that cannot trade, powered by the [IBKR Flex Web Service](https://www.interactivebrokers.com/docs/web-api/flex-web-service/introduction), the optional [IBKR Web API](https://www.interactivebrokers.com/campus/ibkr-api-page/cpapi-v1/), and Cloudflare Workers.
 
-Connect your AI assistant to your brokerage account to explore portfolio holdings, cash balances, investment income, trading activity, and tax-year summaries. Deploy it to your own Cloudflare account and keep your brokerage credentials out of your MCP client.
+Connect your AI assistant to your brokerage account to explore portfolio holdings, cash balances, investment income, trading activity, and tax-year summaries. With Web API credentials it can also read live positions and orders, quote US stocks and ETFs, and preview orders for you to submit yourself. Deploy it to your own Cloudflare account and keep your brokerage credentials out of your MCP client.
 
 ## Features
 
-- **Read-only** — No trading, order placement, or money transfers.
-- **Self-hosted** — One serverless Worker and one KV namespace per account.
+- **No order placement** — No trading, order changes, cancellations, or money transfers. Order previews return a draft that you review and submit yourself.
+- **Self-hosted** — One serverless Worker, one KV namespace, and one Durable Object class per account.
+- **Live data (optional)** — IBKR Web API with first-party OAuth 1.0a for live account reads, quotes, daily bars, and what-if previews.
 - **Remote MCP** — Streamable HTTP for Cursor, Grok Bot, and clients supporting bearer authentication.
 - **Multi-currency** — Local balances and valuations in your account's base currency.
 - **Cached** — One-hour statement caching with optional manual refresh.
@@ -21,8 +22,11 @@ Connect your AI assistant to your brokerage account to explore portfolio holding
 - Show me my settled and unsettled cash balances by currency.
 - How much did I deposit and withdraw last quarter?
 - What were my realized gains, dividends, and withholding taxes in 2025?
+- What would buying 10 shares of VTI at the current ask cost in commission and margin?
 
 ## Available tools
+
+### Flex reports
 
 | Tool | Arguments | Returns |
 |---|---|---|
@@ -39,6 +43,26 @@ Use `YYYY-MM` for months and `YYYY-MM-DD` for dates. Date ranges include both en
 
 All financial tools accept `force_refresh: true` to bypass completed cache entries. Results include statement dates, retrieval times, cache ages and warnings. Decimal values are strings to preserve precision. A missing amount is `null`. Negative amounts retain their broker-reported signs.
 
+### Web API (optional)
+
+These tools need the [Web API setup](#6-optional-ibkr-web-api). Each accepts `environment` (`paper`, `live` or `testcons`) and defaults to `paper` unless `IBKR_WEB_DEFAULT_ENV` says otherwise. Prices and amounts are numbers as reported by IBKR.
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `ibkr_web_status` | `verify` (default `false`) | Secret checks, token and brokerage session state, pauses, last error, and a diagnosis such as "Consumer key not yet activated" |
+| `ibkr_account_summary` | None | Net liquidation, cash, buying power, and margin values |
+| `ibkr_live_positions` | None | Positions with market price, value, average cost, and P&L |
+| `ibkr_cash_balances` | None | Cash ledger by currency and in base currency |
+| `ibkr_live_orders` | None | Today's working and recently completed orders |
+| `ibkr_recent_trades` | `days` from 1 to 7 | Recent executions |
+| `ibkr_contract_search` | `symbol` | Conids of US-listed stocks and ETFs |
+| `ibkr_quote` | `conids` (up to 20) | Last, bid, ask, sizes, prior close, volume, and data availability |
+| `ibkr_price_history` | `conid`, `period` (default `1y`), `outside_rth` | Daily OHLCV bars |
+| `ibkr_order_preview` | `conid`, `side`, `quantity`, `order_type`, prices, `tif` | What-if commission and margin impact plus an unsubmitted `proposed_order` |
+| `ibkr_web_logout` | None | Closes the brokerage session and discards the token |
+
+`ibkr_web_logout` is the only tool without a read-only hint. It does not affect orders.
+
 ## Architecture
 
 ```mermaid
@@ -50,10 +74,15 @@ flowchart TD
     E --> F[Validate account and parse XML]
     F --> G[Cache normalized data in KV]
     G --> D
+    B -->|Web API tools| H[IbkrSession Durable Object per environment]
+    H --> I{Path on allowlist?}
+    I -->|No| J[Rejected before signing]
+    I -->|Yes| K[OAuth-signed request to api.ibkr.com]
+    K --> D
     D -->|Structured JSON and text| A
 ```
 
-The Worker uses TypeScript, the official MCP SDK, Zod, fast-xml-parser, and decimal.js-light. The server is stateless across HTTP requests. KV stores normalized reports and short-lived polling state.
+The Worker uses TypeScript, the official MCP SDK, Zod, fast-xml-parser, and decimal.js-light. The server is stateless across HTTP requests. KV stores normalized reports and short-lived polling state. The `IbkrSession` Durable Object holds the Web API session, pacing state, and keepalive alarm.
 
 ## Getting started
 
@@ -80,7 +109,7 @@ npm ci
 npm run check
 ```
 
-The check generates Worker types, type-checks the code, runs Vitest in local workerd with synthetic reports and mocked requests, and builds the Worker in dry-run mode. No live credentials are needed. Before deployment, [check your own XML exports locally](docs/ibkr-setup.md#verify-private-exports).
+The check generates Worker types, type-checks the code, checks formatting with Prettier, runs Vitest in local workerd with synthetic reports, synthetic OAuth keys and mocked requests, and builds the Worker in dry-run mode. No live credentials are needed. Before deployment, [check your own XML exports locally](docs/ibkr-setup.md#verify-private-exports).
 
 ### 3. Configure Cloudflare
 
@@ -118,9 +147,27 @@ Fill in the file locally. Keep all values as JSON strings, including numeric IDs
 npx wrangler deploy --secrets-file .secrets.production.json
 ```
 
-Verify the printed origin matches `PUBLIC_ORIGIN`. The MCP endpoint is that origin plus `/mcp`. Keep the secret bundle secure and current. For code-only updates run `npx wrangler deploy`.
+Verify the printed origin matches `PUBLIC_ORIGIN`. The MCP endpoint is that origin plus `/mcp`. Keep the secret bundle secure and current. For code-only updates run `npx wrangler deploy`. The first deployment that includes the `IbkrSession` Durable Object applies its migration automatically.
 
-For an optional deployment check, provide `PUBLIC_ORIGIN` and `MCP_AUTH_TOKEN` through your local secret manager and run `npm run smoke`. This checks unauthorized access, discovery of all eight tools, and `get_status` on both MCP protocol versions without contacting IBKR. To check the actual brokerage connection, call `get_nlv` with `{"force_refresh":true}` and compare the result with your latest statement.
+For an optional deployment check, provide `PUBLIC_ORIGIN` and `MCP_AUTH_TOKEN` through your local secret manager and run `npm run smoke`. This checks unauthorized access, discovery of all tools, and `get_status` on both MCP protocol versions without contacting IBKR. To check the actual brokerage connection, call `get_nlv` with `{"force_refresh":true}` and compare the result with your latest statement.
+
+### 6. Optional: IBKR Web API
+
+The Web API tools need a separate set of OAuth credentials from IBKR's OAuth Self Service Portal. Follow the [Web API guide](docs/web-api.md) to create keys, store secrets, and verify the connection after IBKR activates the consumer key, which takes one to two business days.
+
+| Worker secret | Value |
+|---|---|
+| `IBKR_CONSUMER_KEY` | Consumer key from the Self Service Portal |
+| `IBKR_ACCESS_TOKEN` | Access token |
+| `IBKR_ACCESS_TOKEN_SECRET` | Access token secret, base64 as issued |
+| `IBKR_SIGNATURE_KEY` | Private signature key, PEM |
+| `IBKR_ENCRYPTION_KEY` | Private encryption key, PEM |
+| `IBKR_DH_PARAM` | Diffie-Hellman parameters, PEM |
+| `IBKR_WEB_ACCOUNT_ID` | Optional account to use, for example a paper `DU…` account |
+
+These names hold the **paper** set and are the default. A **live** set uses the same names with the `IBKR_LIVE_` prefix, such as `IBKR_LIVE_CONSUMER_KEY`, and is selected per call with `"environment": "live"`. Adding it does not overwrite the paper secrets. `IBKR_TESTCONS_*` holds IBKR's demo consumer. `IBKR_WEB_DEFAULT_ENV` changes the default environment. All of these are optional. Without them the Flex tools work unchanged.
+
+Set each value with `npx wrangler secret put <NAME>`, reading PEM files from stdin. Keep the files outside this repository. The Worker never returns or logs secret values or the live session token.
 
 ## Connecting MCP clients
 
@@ -158,11 +205,13 @@ IBKR Activity Flex Queries provide end-of-day reporting. A forced refresh cannot
 - **Schema mismatch** — Check the named section against the setup guide. The Worker rejects missing required sections, unexpected accounts, and incomplete date ranges.
 - **Large reports** — Reduce the date range. Individual XML reports are limited to 4 MiB and tool results to 256 KiB. Annual queries subdivide oversized windows. Check your Workers CPU allowance with representative reports.
 
+- **Web API errors** — Call `ibkr_web_status`. After `401 Invalid Consumer`, `429`, or a rejected token request the Worker pauses calls to IBKR for that environment and reports when it will retry. See [Session handling](docs/web-api.md#session-handling).
+
 ## Security and limitations
 
-**Anyone holding your MCP bearer token can read your financial reports.** Rotate a compromised key with `npx wrangler secret put MCP_AUTH_TOKEN` and update authorized clients. Never give clients the Flex token.
+**Anyone holding your MCP bearer token can read your financial reports.** With Web API credentials they can also read live positions and orders, request quotes and previews, and close the Web API session. They cannot place, modify or cancel orders: the Worker can only sign the requests on its [allowlist](docs/web-api.md#no-order-placement), and tests check that order endpoints are unreachable. Rotate a compromised key with `npx wrangler secret put MCP_AUTH_TOKEN` and update authorized clients. Never give clients the Flex token or OAuth keys.
 
-Cloudflare processes your financial data. Normalized statements expire from KV after one hour. Diagnostic timestamps and error codes are retained for 30 days. The Worker avoids logging secrets, raw XML and amounts. Keep request tracing disabled because IBKR requires credentials in request URLs.
+Cloudflare processes your financial data. Normalized statements expire from KV after one hour. Diagnostic timestamps and error codes are retained for 30 days. Durable Object storage holds the Web API live session token until it expires, at most 24 hours, plus pause and diagnostic state; Web API results are only cached in memory for seconds to minutes. The Worker avoids logging secrets, raw XML and amounts. Keep request tracing disabled because IBKR requires credentials in request URLs.
 
 Your AI provider receives the tool results you request. Review its privacy and retention policies before connecting. Keep real exports outside this repository, including when opening issues.
 
