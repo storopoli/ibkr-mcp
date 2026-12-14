@@ -4,6 +4,12 @@ import { ids, readBounded, runtime, type Bindings, type IO } from "./flex.ts";
 import { period } from "./periods.ts";
 import { annual, deposits, interest } from "./reports.ts";
 import { envelope, FlexError, inputs, kinds, outputs, type Tool } from "./schema.ts";
+import { defaultEnvironment, environments, type Environment } from "./web/config.ts";
+import type { WebBackend } from "./web/durable.ts";
+import { webEnvelope, webInputs, webOutputs, type WebResult, type WebTool } from "./web/schema.ts";
+import { webDescriptions } from "./web/tools.ts";
+
+export { IbkrSession } from "./web/durable.ts";
 
 const descriptions: Record<Tool, string> = {
   get_nlv: "Latest end-of-day net liquidation value, cash and positions in account base currency.",
@@ -68,8 +74,46 @@ async function execute(name: Tool, args: Args, env: Bindings, io: IO = runtime) 
     };
   }
 }
+function tooLarge(result: unknown) {
+  return new TextEncoder().encode(JSON.stringify(result)).length > 256 * 1024;
+}
+async function executeWeb(
+  name: WebTool,
+  args: { environment?: string },
+  env: Bindings,
+  io: IO,
+): Promise<WebResult> {
+  const environment = (args.environment ?? defaultEnvironment(env)) as Environment;
+  if (!environments.includes(environment))
+    return {
+      ok: false,
+      error: { code: "INVALID_ARGUMENTS", message: "Unknown environment.", retryable: false },
+    };
+  try {
+    const backend: WebBackend =
+      io.web?.(environment) ?? env.IBKR_SESSION.get(env.IBKR_SESSION.idFromName(environment));
+    const result = await backend.run({ environment, tool: name, args });
+    if (result.ok && tooLarge(result))
+      return {
+        ok: false,
+        environment,
+        error: { code: "RESULT_TOO_LARGE", message: "Tool result exceeds 256 KiB.", retryable: false },
+      };
+    return result;
+  } catch {
+    return {
+      ok: false,
+      environment,
+      error: {
+        code: "SESSION_UNAVAILABLE",
+        message: "The IBKR session service is unavailable.",
+        retryable: true,
+      },
+    };
+  }
+}
 function buildServer(env: Bindings, io: IO) {
-  const server = new McpServer({ name: "ibkr-flex-mcp", version: "0.1.0" });
+  const server = new McpServer({ name: "ibkr-flex-mcp", version: "0.2.0" });
   for (const name of Object.keys(inputs) as Tool[]) {
     server.registerTool(
       name,
@@ -81,6 +125,28 @@ function buildServer(env: Bindings, io: IO) {
       },
       async (args: Args) => {
         const result = await execute(name, args, env, io);
+        return {
+          structuredContent: result,
+          content: [{ type: "text" as const, text: JSON.stringify(result) }],
+          isError: !result.ok,
+        };
+      },
+    );
+  }
+  for (const name of Object.keys(webInputs) as WebTool[]) {
+    server.registerTool(
+      name,
+      {
+        description: webDescriptions[name],
+        inputSchema: webInputs[name],
+        outputSchema: webEnvelope(webOutputs[name]),
+        annotations:
+          name === "ibkr_web_logout"
+            ? { readOnlyHint: false, destructiveHint: false, idempotentHint: true }
+            : { readOnlyHint: true, destructiveHint: false },
+      },
+      async (args: { environment?: string }) => {
+        const result = await executeWeb(name, args, env, io);
         return {
           structuredContent: result,
           content: [{ type: "text" as const, text: JSON.stringify(result) }],

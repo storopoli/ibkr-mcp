@@ -9,6 +9,7 @@ export default defineConfig({
         compatibilityDate: "2026-12-01",
         compatibilityFlags: ["fetch_redirect_error"],
         kvNamespaces: ["FLEX_CACHE"],
+        durableObjects: { IBKR_SESSION: { className: "IbkrSession", useSQLite: true } },
         bindings: {
           PUBLIC_ORIGIN: "https://test.example",
           MCP_AUTH_TOKEN: "mock-bearer",

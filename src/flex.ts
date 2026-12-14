@@ -1,4 +1,6 @@
 import { FlexError, mismatch, type Failure, type Kind, type Range } from "./schema.ts";
+import type { Environment } from "./web/config.ts";
+import type { WebBackend } from "./web/durable.ts";
 import { parseStatement, parseXML } from "./xml.ts";
 
 export type Bindings = Omit<Env, "PUBLIC_ORIGIN"> & { PUBLIC_ORIGIN: string };
@@ -7,6 +9,7 @@ export type IO = {
   sleep: (ms: number) => Promise<void>;
   request: typeof fetch;
   jitter: () => number;
+  web?: (environment: Environment) => WebBackend;
 };
 export const runtime: IO = {
   now: () => Date.now(),

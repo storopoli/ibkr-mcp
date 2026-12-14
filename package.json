@@ -1,6 +1,6 @@
 {
   "name": "ibkr-flex-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -10,7 +10,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "wrangler types && tsc --noEmit",
-    "check": "npm run typecheck && npm test && wrangler deploy --dry-run --outdir dist",
+    "lint": "prettier --check src test scripts vitest.config.ts package.json tsconfig.json",
+    "check": "npm run typecheck && npm run lint && npm test && wrangler deploy --dry-run --outdir dist",
     "contract": "node scripts/contract.ts",
     "smoke": "node scripts/smoke.ts"
   },

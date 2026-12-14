@@ -1,9 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { env, exports as worker } from "cloudflare:workers";
-import { probe } from "../scripts/probe.ts";
+import { notReadOnly, probe } from "../scripts/probe.ts";
+import type { Bindings } from "../src/flex.ts";
 import { handle } from "../src/index.ts";
 import { inputs } from "../src/schema.ts";
+import { webInputs } from "../src/web/schema.ts";
+import { Session } from "../src/web/session.ts";
+import { executeWeb } from "../src/web/tools.ts";
 import { mock, success, snapshot, failure, dates, income, tax } from "./fixtures.ts";
+import { ACCOUNT, harness, MemoryStore, secrets } from "./ibkr.ts";
 
 function request(body: unknown, extra: Record<string, string> = {}, method = "POST") {
   return new Request("https://test.example/mcp", {
@@ -52,7 +57,7 @@ describe("Streamable HTTP", () => {
       expect(res.headers.get("Cache-Control")).toContain("no-store");
     }
   });
-  it("supports stateless initialization and all eight tool schemas", async () => {
+  it("supports stateless initialization and all tool schemas", async () => {
     const init = await rpc(
       await handle(
         request({
@@ -76,10 +81,14 @@ describe("Streamable HTTP", () => {
     const list = await rpc(
       await handle(request({ jsonrpc: "2.0", id: 1, method: "tools/list" }, headers), env),
     );
-    expect(list.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(Object.keys(inputs).sort());
+    expect(list.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(
+      [...Object.keys(inputs), ...Object.keys(webInputs)].sort(),
+    );
     for (const t of list.result.tools) {
-      expect(t.annotations.readOnlyHint).toBe(true);
+      expect(t.annotations.readOnlyHint).toBe(!notReadOnly.includes(t.name));
+      expect(t.annotations.destructiveHint).toBe(false);
       expect(t.outputSchema.properties.ok.type).toBe("boolean");
+      expect(t.name).not.toMatch(/place|modify|cancel|submit|reply|confirm/);
     }
   });
   it("serves data and safe tool errors with text parity", async () => {
@@ -95,6 +104,77 @@ describe("Streamable HTTP", () => {
     expect(JSON.stringify(fail)).not.toContain("REDACTED");
     const status = await invoke("get_status");
     expect(status.structuredContent.data.token_health).toBe("expired");
+  });
+});
+
+describe("IBKR Web API tools", () => {
+  it("serve structured results through MCP with text parity", async () => {
+    const { bindings, io, calls } = mock();
+    const { server, session } = harness();
+    const web = { ...bindings, ...secrets } as Bindings;
+    const environments: string[] = [];
+    io.web = (environment) => {
+      environments.push(environment);
+      const s =
+        environment === "paper" ? session : new Session(environment, web, new MemoryStore(), server.io);
+      return { run: ({ tool, args }) => executeWeb(s, tool, args, web) };
+    };
+    const invoke = async (name: string, args = {}) =>
+      (await rpc(await handle(request(call(name, args)), web, io))).result;
+    const summary = await invoke("ibkr_account_summary");
+    expect(summary.isError).toBeFalsy();
+    expect(summary.structuredContent).toMatchObject({
+      ok: true,
+      environment: "paper",
+      data: { account: { id: ACCOUNT } },
+    });
+    expect(JSON.parse(summary.content[0].text)).toEqual(summary.structuredContent);
+    const preview = await invoke("ibkr_order_preview", {
+      conid: 12340,
+      side: "BUY",
+      quantity: 1,
+      limit_price: 300,
+    });
+    expect(preview.structuredContent.data).toMatchObject({
+      submitted: false,
+      proposed_order: { body: { orders: [{ orderType: "LMT" }] } },
+    });
+    const live = await invoke("ibkr_account_summary", { environment: "live" });
+    expect(live.isError).toBe(true);
+    expect(live.structuredContent).toMatchObject({ environment: "live", error: { code: "NOT_CONFIGURED" } });
+    expect(environments).toEqual(["paper", "paper", "live"]);
+    const bad = await rpc(
+      await handle(request(call("ibkr_quote", { conids: [1], environment: "prod" })), web, io),
+    );
+    expect(bad.error || bad.result.isError).toBeTruthy();
+    expect(server.paths().some((p) => /^POST \/iserver\/account\/[^/]+\/orders$/.test(p))).toBe(false);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("route through the IbkrSession Durable Object and report missing credentials without network", async () => {
+    const invoke = async (name: string, args = {}) =>
+      (await rpc(await handle(request(call(name, args)), env))).result;
+    const status = await invoke("ibkr_web_status", { verify: true });
+    expect(status.structuredContent).toMatchObject({
+      ok: true,
+      environment: "paper",
+      data: {
+        config: { consumer_key: "missing" },
+        diagnosis: "OAuth credentials for paper are not configured.",
+        environments: {
+          paper: { configured: false },
+          live: { configured: false },
+          testcons: { configured: false },
+        },
+      },
+    });
+    const summary = await invoke("ibkr_account_summary", { environment: "live" });
+    expect(summary.structuredContent).toMatchObject({
+      ok: false,
+      environment: "live",
+      error: { code: "NOT_CONFIGURED" },
+    });
+    expect(summary.structuredContent.error.action).toContain("IBKR_LIVE_CONSUMER_KEY");
   });
 });
 

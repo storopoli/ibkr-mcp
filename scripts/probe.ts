@@ -1,13 +1,17 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { inputs, outputs, envelope } from "../src/schema.ts";
+import { webInputs } from "../src/web/schema.ts";
 
+/** ibkr_web_logout closes the IBKR session; every other tool is read-only. No tool can place orders. */
+export const notReadOnly = ["ibkr_web_logout"];
 function verify(tools: { name: string; annotations?: { readOnlyHint?: boolean } }[], status: unknown) {
+  const expected = [...Object.keys(inputs), ...Object.keys(webInputs)].sort();
   if (
     tools
       .map((t) => t.name)
       .sort()
-      .join() !== Object.keys(inputs).sort().join() ||
-    tools.some((t) => !t.annotations?.readOnlyHint)
+      .join() !== expected.join() ||
+    tools.some((t) => !t.annotations?.readOnlyHint !== notReadOnly.includes(t.name))
   )
     throw new Error("Unexpected tool list");
   outputs.get_status.parse(status);
