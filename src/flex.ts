@@ -1,4 +1,4 @@
-import { FlexError, mismatch, type Failure, type Kind, type Range } from "./schema.ts";
+import { FlexError, retryable, type Failure, type Kind, type Range } from "./schema.ts";
 import type { Environment } from "./web/config.ts";
 import type { WebBackend } from "./web/durable.ts";
 import { parseStatement, parseXML } from "./xml.ts";
@@ -111,6 +111,39 @@ export async function readBounded(stream: ReadableStream<Uint8Array> | null, lim
     text += decoder.decode(chunk.value, { stream: true });
   }
 }
+function errorCode(value: unknown) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
+  return /^\d{4}$/.test(text) ? Number(text) : undefined;
+}
+function referenceOf(value: unknown) {
+  const text =
+    typeof value === "string"
+      ? value.trim()
+      : typeof value === "number" && Number.isSafeInteger(value)
+        ? String(value)
+        : "";
+  return /^\d+$/.test(text) ? text : "";
+}
+function serviceDocument(body: string) {
+  const text = body.replace(/^\uFEFF/, "").trim();
+  if (!text) throw unavailable();
+  try {
+    return parseXML(text);
+  } catch (error) {
+    if (!(error instanceof FlexError) || error.detail.code !== "SCHEMA_MISMATCH") throw error;
+    if (
+      /statement generation in progress|try again shortly|statement is incomplete|statement is not available/i.test(
+        text,
+      )
+    )
+      retryable("FLEX_PENDING", "IBKR is generating the statement. Retry.", { ibkr_code: 1019 });
+    throw new FlexError("FLEX_UNAVAILABLE", "IBKR returned an unreadable response. Retry.", {
+      retryable: true,
+      retry_after_s: 30,
+    });
+  }
+}
 const HOST = "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService/";
 
 // One budget spans all windows and both templates of a tax-year call.
@@ -149,11 +182,20 @@ export function client(env: Bindings, io: IO) {
         throw limited(Number.isSafeInteger(seconds) ? seconds : 60);
       }
       if (response.status >= 500) throw unavailable();
-      const doc = parseXML(await readBounded(response.body, 4 * 1024 * 1024));
+      const doc = serviceDocument(await readBounded(response.body, 4 * 1024 * 1024));
       const reply = doc.FlexStatementResponse;
-      if (reply?.ErrorCode && /^\d{4}$/.test(reply.ErrorCode)) throw brokerError(Number(reply.ErrorCode));
-      if (!response.ok || (reply && reply.Status !== "Success"))
+      const code = errorCode(reply?.ErrorCode);
+      if (code) throw brokerError(code);
+      if (!response.ok) throw unavailable();
+      if (reply && reply.Status !== "Success") {
+        const message = typeof reply.ErrorMessage === "string" ? reply.ErrorMessage : "";
+        if (
+          reply.Status === "Warn" ||
+          /try again|in progress|incomplete|not ready|not available|shortly/i.test(message)
+        )
+          retryable("FLEX_PENDING", "IBKR could not provide the statement yet. Retry.");
         throw new FlexError("FLEX_ERROR", "Flex request failed.");
+      }
       return doc;
     } catch (error) {
       if (error instanceof FlexError) throw error;
@@ -168,21 +210,22 @@ export function client(env: Bindings, io: IO) {
       if (!pending) {
         const started_at = io.now();
         const doc = await send("SendRequest", env[ids[kind]], period);
-        const referenceCode = doc.FlexStatementResponse?.ReferenceCode;
-        if (
-          doc.FlexStatementResponse?.Status !== "Success" ||
-          typeof referenceCode !== "string" ||
-          !referenceCode.trim()
-        )
-          mismatch("ReferenceCode");
+        if (doc.FlexQueryResponse)
+          return parseStatement(doc.FlexQueryResponse, kind, env.IBKR_ACCOUNT_ID, period);
+        const referenceCode = referenceOf(doc.FlexStatementResponse?.ReferenceCode);
+        if (doc.FlexStatementResponse?.Status !== "Success" || !referenceCode)
+          retryable("FLEX_PENDING", "IBKR did not return a statement reference. Retry.");
         pending = { referenceCode, started_at };
       }
       let restart = false;
       for (const delay of [1000, 2000, 4000, 8000, 8000]) {
         try {
           const doc = await send("GetStatement", pending.referenceCode, undefined, delay + io.jitter());
-          if (!doc.FlexQueryResponse) mismatch("FlexQueryResponse");
-          return parseStatement(doc.FlexQueryResponse, kind, env.IBKR_ACCOUNT_ID, period);
+          if (doc.FlexQueryResponse)
+            return parseStatement(doc.FlexQueryResponse, kind, env.IBKR_ACCOUNT_ID, period);
+          if (doc.FlexStatementResponse)
+            retryable("FLEX_PENDING", "IBKR is still preparing the statement. Retry.");
+          retryable("FLEX_UNAVAILABLE", "IBKR returned an unexpected response. Retry.");
         } catch (e) {
           if (!(e instanceof FlexError)) throw e;
           if (e.detail.ibkr_code === 1019) continue;

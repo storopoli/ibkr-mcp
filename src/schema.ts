@@ -72,6 +72,9 @@ export function mismatch(field: string): never {
     "Check the Flex query XML settings and required field or section: " + field,
   );
 }
+export function retryable(code: string, message: string, details: Partial<Failure> = {}): never {
+  throw new FlexError(code, message, { retryable: true, retry_after_s: 30, ...details });
+}
 
 const period = { ...range, partial: z.boolean(), currency: ccy };
 const asOf = { statement_date: day, currency: ccy };
