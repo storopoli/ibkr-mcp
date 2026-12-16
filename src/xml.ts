@@ -1,6 +1,6 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { z } from "zod";
-import { FlexError, mismatch, type Kind, type Range } from "./schema.ts";
+import { FlexError, mismatch, retryable, type Kind, type Range } from "./schema.ts";
 import { D, baseRow, convert, currencies, statements, sum } from "./statements.ts";
 
 const parser = new XMLParser({
@@ -12,9 +12,10 @@ const parser = new XMLParser({
   htmlEntities: false,
 });
 export function parseXML(xml: string) {
-  if (/<!\s*(DOCTYPE|ENTITY)/i.test(xml) || XMLValidator.validate(xml) !== true) mismatch("XML");
+  const text = xml.replace(/^\uFEFF/, "").trim();
+  if (/<!\s*(DOCTYPE|ENTITY)/i.test(text) || XMLValidator.validate(text) !== true) mismatch("XML");
   try {
-    return parser.parse(xml);
+    return parser.parse(text);
   } catch {
     return mismatch("XML");
   }
@@ -33,10 +34,16 @@ function num(r: Row, k: string) {
   if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(v) || v.length > 80) mismatch(k);
   return new D(v.replace(/^\+/, "")).toFixed();
 }
+function unfinished(r: Row, k: string) {
+  if (r["@" + k]?.trim() === "--")
+    retryable("FLEX_INCOMPLETE", "IBKR has not finished calculating this statement. Retry.");
+}
 function amount(r: Row, k: string) {
+  unfinished(r, k);
   return num(r, k) ?? mismatch(k);
 }
 function date(r: Row, k: string) {
+  unfinished(r, k);
   const s = need(r, k);
   if (!/^\d{8}(?:;\d{6})?$/.test(s)) mismatch(k);
   const iso = s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8);
@@ -73,28 +80,37 @@ function checkAccounts(root: unknown, statement: Row, expected: string) {
   need(statement, "accountId");
   visit(root, false);
 }
-type Sections = Record<string, Record<string, Row | Row[]> | string>;
-function rows(s: Sections, container: string, name: string): Row[] {
+type Sections = Record<string, Record<string, Row | Row[] | string> | string>;
+function rows(s: Sections, container: string, name: string, optional = false): Row[] {
   const section = s[container];
-  if (section === "") return [];
-  if (!section || typeof section !== "object" || Array.isArray(section)) mismatch(container);
+  if (section == null || section === "") return section === "" || optional ? [] : mismatch(container);
+  if (typeof section !== "object" || Array.isArray(section)) mismatch(container);
   const list = section[name];
-  if (!list || Object.keys(section).some((key) => key !== name && !key.startsWith("@"))) mismatch(name);
-  return Array.isArray(list) ? list : [list];
+  if (list == null || list === "") return optional ? [] : mismatch(name);
+  const items = (Array.isArray(list) ? list : [list]).filter(
+    (row): row is Row => !!row && typeof row === "object" && !Array.isArray(row),
+  );
+  return items.length || optional ? items : mismatch(name);
 }
-function currencyRows(s: Sections, section: string, period: Range) {
-  const data = rows(s, section, section + "Currency");
-  const seen = new Set<string>();
-  for (const row of data) {
+function currencyRows(s: Sections, section: string, period: Range, fields: string[], optional = false) {
+  const kept = new Map<string, Row>();
+  for (const row of rows(s, section, section + "Currency", optional)) {
     coverage(period, range(row));
     const key = need(row, "currency");
-    if (seen.has(key)) mismatch(section);
-    seen.add(key);
+    const prev = kept.get(key);
+    if (prev && fields.some((field) => val(prev, field) !== val(row, field))) mismatch(section);
+    if (!prev) kept.set(key, row);
   }
-  return data;
+  return [...kept.values()];
 }
 function accruals(s: Sections, period: Range) {
-  return currencyRows(s, "InterestAccruals", period).map((r) => ({
+  return currencyRows(
+    s,
+    "InterestAccruals",
+    period,
+    ["startingAccrualBalance", "interestAccrued", "accrualReversal", "endingAccrualBalance"],
+    true,
+  ).map((r) => ({
     currency: need(r, "currency"),
     opening: num(r, "startingAccrualBalance"),
     accrued: num(r, "interestAccrued"),
@@ -107,19 +123,37 @@ function rate(r: Row, base: string) {
   const value = num(r, "fxRateToBase");
   return value && new D(value).gt(0) ? value : null;
 }
-function snapshot(s: Sections, period: Range, currency: string, warnings: string[]) {
-  const nav = rows(s, "EquitySummaryInBase", "EquitySummaryByReportDateInBase").filter(
-    (r) => date(r, "reportDate") === period.to,
+const navFields = ["total", "cash", "interestAccruals", "dividendAccruals"];
+function sameMoney(a: Row, b: Row, fields: string[]) {
+  return fields.every((field) => val(a, field) === val(b, field));
+}
+function navRow(s: Sections, day: string, base: string) {
+  let nav = rows(s, "EquitySummaryInBase", "EquitySummaryByReportDateInBase").filter(
+    (r) => date(r, "reportDate") === day,
   );
+  const preferred = nav.filter((r) => {
+    const code = val(r, "currency");
+    return code === "BASE_SUMMARY" || code === base;
+  });
+  if (preferred.length) nav = preferred;
+  if (nav.length > 1 && nav.every((r) => sameMoney(r, nav[0], navFields))) nav = [nav[0]];
   if (nav.length !== 1) mismatch("EquitySummaryInBase");
-  const n = nav[0],
+  return nav[0];
+}
+function snapshot(s: Sections, period: Range, currency: string, warnings: string[]) {
+  const n = navRow(s, period.to, currency),
     total = amount(n, "total");
   const asOf = { statement_date: period.to, currency };
   if (new D(total).lte(0)) warnings.push("NONPOSITIVE_NLV");
-  const positions = rows(s, "OpenPositions", "OpenPosition")
+  const positionRows = rows(s, "OpenPositions", "OpenPosition", true);
+  const summary = positionRows.filter((r) => {
+    if (val(r, "levelOfDetail") !== "SUMMARY") return false;
+    return date(r, "reportDate") === period.to;
+  });
+  if (positionRows.length && !summary.length) mismatch("OpenPositions");
+  if (summary.length !== positionRows.length) warnings.push("POSITION_DETAIL_IGNORED");
+  const positions = summary
     .map((r) => {
-      if (need(r, "levelOfDetail") !== "SUMMARY" || date(r, "reportDate") !== period.to)
-        mismatch("OpenPositions");
       const market_value = amount(r, "positionValue"),
         market_value_base = convert(market_value, rate(r, currency));
       const allocation_pct = new D(total).gt(0)
@@ -149,7 +183,7 @@ function snapshot(s: Sections, period: Range, currency: string, warnings: string
         new D(b.market_value_base).abs().cmp(new D(a.market_value_base).abs()) ||
         a.conid.localeCompare(b.conid),
     );
-  const cash = currencyRows(s, "CashReport", period).map((r) => ({
+  const cash = currencyRows(s, "CashReport", period, ["endingCash", "endingSettledCash"]).map((r) => ({
     currency: need(r, "currency"),
     cash: amount(r, "endingCash"),
     settled: num(r, "endingSettledCash"),
@@ -285,11 +319,53 @@ function tax(s: Sections, p: Range, currency: string, warnings: string[]) {
   return { currency, pnl, rates, trades };
 }
 const adapters = { Snapshot: snapshot, Income: income, Tax: tax };
+function headerReady(stmt: Row) {
+  return !!val(stmt, "accountId") && !!val(stmt, "fromDate") && !!val(stmt, "toDate");
+}
+function sectionReady(stmt: Sections, name: string) {
+  const section = stmt[name];
+  return !!section && typeof section === "object" && !Array.isArray(section);
+}
+function snapshotReady(stmt: Sections) {
+  if (!sectionReady(stmt, "EquitySummaryInBase") || !sectionReady(stmt, "CashReport")) return false;
+  const rows = (stmt.EquitySummaryInBase as Record<string, Row | Row[]>).EquitySummaryByReportDateInBase;
+  const list = (Array.isArray(rows) ? rows : rows ? [rows] : []) as unknown[];
+  return list.some(
+    (row) => !!row && typeof row === "object" && !!val(row as Row, "total") && !!val(row as Row, "cash"),
+  );
+}
+function chooseStatement(list: (Row & Sections)[], kind: Kind, requested?: Range) {
+  const ready = list.filter(headerReady);
+  if (!ready.length) retryable("FLEX_INCOMPLETE", "IBKR returned a statement that is not ready. Retry.");
+  let candidates = ready;
+  if (ready.length > 1 && kind === "Snapshot") {
+    const usable = ready.filter(snapshotReady);
+    if (usable.length) candidates = usable;
+  } else if (ready.length > 1) {
+    if (!requested) mismatch("FlexStatement");
+    candidates = ready.filter((item) => {
+      const period = range(item);
+      return period.from === requested.from && period.to === requested.to;
+    });
+    if (candidates.length !== 1) mismatch("FlexStatement");
+  }
+  if (candidates.length === 1) return candidates[0];
+  const dated = candidates.map((item) => ({ item, period: range(item) }));
+  const latest = dated.reduce((a, b) => (a.period.to > b.period.to ? a : b)).period.to;
+  const chosen = dated.filter((item) => item.period.to === latest);
+  if (chosen.length !== 1) mismatch("FlexStatement");
+  return chosen[0].item;
+}
 export function parseStatement<K extends Kind>(root: unknown, kind: K, account: string, requested?: Range) {
-  const doc = (root as { FlexStatements?: Record<string, unknown> })?.FlexStatements;
-  const stmt = doc?.FlexStatement as Row & Sections;
-  if (!stmt || Array.isArray(stmt) || (doc?.["@count"] !== undefined && doc["@count"] !== "1"))
-    mismatch("FlexStatement");
+  const wrapped = (root as { FlexStatements?: unknown })?.FlexStatements;
+  if (wrapped == null || (typeof wrapped !== "object" && wrapped !== "")) mismatch("FlexStatement");
+  const doc = (wrapped === "" ? {} : wrapped) as Record<string, unknown>;
+  if (Array.isArray(doc)) mismatch("FlexStatement");
+  const raw = doc.FlexStatement;
+  const list = (Array.isArray(raw) ? raw : raw && typeof raw === "object" ? [raw] : []) as (Row & Sections)[];
+  const count = doc["@count"];
+  if (typeof count === "string" && count !== String(list.length)) mismatch("FlexStatement");
+  const stmt = chooseStatement(list, kind, requested);
   checkAccounts(root, stmt, account);
   const info = stmt.AccountInformation as unknown as Row;
   if (!info || Array.isArray(info)) mismatch("AccountInformation");

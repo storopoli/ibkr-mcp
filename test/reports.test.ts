@@ -60,6 +60,86 @@ describe("statement validation", () => {
   ])("rejects malformed or incomplete report %#", (xml) => {
     expect(() => parse(xml)).toThrow();
   });
+  it("parses legitimate snapshot variants and leaves unfinished statements retryable", () => {
+    const nav =
+      '<EquitySummaryByReportDateInBase reportDate="20250331" cash="779" interestAccruals="1" dividendAccruals="0" total="1000"/>';
+    const eur =
+      '<CashReportCurrency currency="EUR" fromDate="20250331" toDate="20250331" endingCash="100" endingSettledCash="100"/>';
+    const statement = snapshot.match(/<FlexStatement [\s\S]*<\/FlexStatement>/)![0];
+    const older = statement.replaceAll("20250331", "20250330").replace('total="1000"', 'total="900"');
+    expect(parse("\uFEFF" + snapshot).nlv.nlv).toBe("1000");
+    expect(
+      parse(snapshot.replace(/<OpenPositions>[\s\S]*?<\/OpenPositions>/, "")).positions.positions,
+    ).toEqual([]);
+    expect(parse(snapshot.replace(/<InterestAccruals>[\s\S]*?<\/InterestAccruals>/, "")).nlv).toMatchObject({
+      nlv: "1000",
+      interest_accruals: "1",
+    });
+    expect(
+      parse(snapshot.replace("<EquitySummaryInBase>", '<EquitySummaryInBase><PriorDay total="1"/>')).nlv.nlv,
+    ).toBe("1000");
+    expect(parse(snapshot.replace(nav, nav + nav)).nlv.nlv).toBe("1000");
+    expect(
+      parse(
+        snapshot.replace(
+          nav,
+          '<EquitySummaryByReportDateInBase reportDate="20250330" currency="BASE_SUMMARY" cash="1" interestAccruals="0" dividendAccruals="0" total="1"/>' +
+            nav.replace(
+              "<EquitySummaryByReportDateInBase ",
+              '<EquitySummaryByReportDateInBase currency="USD" ',
+            ),
+        ),
+      ).nlv.nlv,
+    ).toBe("1000");
+    const detailed = eur.replace("<CashReportCurrency ", '<CashReportCurrency levelOfDetail="Detail" ');
+    expect(parse(snapshot.replace(eur, eur + detailed)).cash.by_currency).toHaveLength(2);
+    const withLot = snapshot.replace(
+      "<OpenPosition ",
+      '<OpenPosition levelOfDetail="LOT" reportDate="20250331" assetCategory="STK" conid="00099" symbol="LOT" currency="EUR" fxRateToBase="1.10" position="1" multiplier="1" markPrice="1" positionValue="1" costBasisPrice="1" costBasisMoney="1" fifoPnlUnrealized="0" percentOfNAV="0"/><OpenPosition ',
+    );
+    expect(parse(withLot).positions.positions.map((row) => row.conid)).toEqual(["00042"]);
+    const twoDays = snapshot.replace('count="1"', 'count="2"').replace(statement, older + statement);
+    expect(parse(twoDays).nlv).toMatchObject({ statement_date: "2025-03-31", nlv: "1000" });
+    const unfinished = snapshot
+      .replace('count="1"', 'count="2"')
+      .replace(
+        statement,
+        statement +
+          statement
+            .replaceAll("20250331", "20250401")
+            .replace('total="1000"', 'total="--"')
+            .replace('cash="779"', 'cash="--"'),
+      );
+    expect(parse(unfinished).nlv.nlv).toBe("1000");
+    expect(() => parse(snapshot.replace('total="1000"', 'total="--"'))).toThrow(
+      expect.objectContaining({
+        detail: expect.objectContaining({ code: "FLEX_INCOMPLETE", retryable: true }),
+      }),
+    );
+    expect(() =>
+      parse(
+        snapshot.replace(
+          nav,
+          nav + nav.replace('total="1000"', 'total="2"').replace('cash="779"', 'cash="1"'),
+        ),
+      ),
+    ).toThrow(expect.objectContaining({ detail: expect.objectContaining({ code: "SCHEMA_MISMATCH" }) }));
+    expect(() =>
+      parse(
+        snapshot.replace(
+          '<FlexStatement accountId="DEMO" fromDate="20250331" toDate="20250331"',
+          '<FlexStatement accountId="DEMO"',
+        ),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        detail: expect.objectContaining({ code: "FLEX_INCOMPLETE", retryable: true }),
+      }),
+    );
+    expect(() =>
+      parse(snapshot.replace(eur, eur + eur.replace('endingCash="100"', 'endingCash="40"'))),
+    ).toThrow(expect.objectContaining({ detail: expect.objectContaining({ code: "SCHEMA_MISMATCH" }) }));
+  });
   it("checks account on nested rows and date coverage", () => {
     expect(() => parse(snapshot.replace("<OpenPosition ", '<OpenPosition accountId="OTHER" '))).toThrow(
       /account/,

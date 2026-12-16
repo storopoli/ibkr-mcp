@@ -49,6 +49,39 @@ describe("Flex Web Service v3", () => {
       expect(calls.length).toBe(1);
     },
   );
+  it("parses a statement returned directly by SendRequest", async () => {
+    const { bindings, io, calls } = mock(snapshot);
+    expect((await client(bindings, io)("Snapshot")).data.nlv.nlv).toBe("1000");
+    expect(calls).toHaveLength(1);
+  });
+  it("treats a missing reference as a retryable pending response", async () => {
+    const { bindings, io, calls } = mock(
+      "<FlexStatementResponse><Status>Success</Status><ReferenceCode> </ReferenceCode></FlexStatementResponse>",
+    );
+    await expect(client(bindings, io)("Snapshot")).rejects.toMatchObject({
+      detail: { code: "FLEX_PENDING", retryable: true },
+    });
+    expect(calls).toHaveLength(1);
+  });
+  it("classifies a progress message and an unreadable page without SCHEMA_MISMATCH", async () => {
+    const progress = mock("Statement generation in progress. Please try again shortly.");
+    await expect(client(progress.bindings, progress.io)("Snapshot")).rejects.toMatchObject({
+      detail: { code: "FLEX_PENDING", retryable: true, ibkr_code: 1019 },
+    });
+    const page = mock("<!DOCTYPE html><html><body>Bad gateway</body></html>");
+    await expect(client(page.bindings, page.io)("Snapshot")).rejects.toMatchObject({
+      detail: { code: "FLEX_UNAVAILABLE", retryable: true },
+    });
+  });
+  it("reports an empty statement as incomplete rather than a schema mismatch", async () => {
+    const { bindings, io } = mock(
+      success,
+      '<FlexQueryResponse queryName="Snapshot" type="AF"><FlexStatements count="0"></FlexStatements></FlexQueryResponse>',
+    );
+    await expect(client(bindings, io)("Snapshot")).rejects.toMatchObject({
+      detail: { code: "FLEX_INCOMPLETE", retryable: true },
+    });
+  });
   it("caps decoded responses before XML parsing", async () => {
     const { bindings, io } = mock(success, "a".repeat(4 * 1024 * 1024 + 1));
     await expect(client(bindings, io)("Snapshot")).rejects.toMatchObject({
